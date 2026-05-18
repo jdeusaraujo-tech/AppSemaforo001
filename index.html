@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>JDVIRTUAL Simulador de Semáforo</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 650px;
+            width: 100%;
+            background: white;
+            border-radius: 30px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            text-align: center;
+            color: #1e3c72;
+            font-size: 22px;
+            margin: 0 0 5px 0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            font-size: 11px;
+            margin-bottom: 15px;
+        }
+
+        .timer-config {
+            text-align: center;
+            background: #e8f4f8;
+            padding: 8px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #1e3c72;
+        }
+
+        /* Cruzamento */
+        .intersection {
+            background: #2d5016;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            position: relative;
+            box-shadow: inset 0 0 0 2px #ffcc00, 0 5px 15px rgba(0,0,0,0.2);
+            min-height: 320px;
+        }
+
+        .road {
+            background: #555;
+            position: relative;
+        }
+
+        .horizontal-road {
+            height: 160px;
+            background: linear-gradient(90deg, #444 0%, #666 50%, #444 100%);
+            position: relative;
+            border-top: 3px solid #ffcc00;
+            border-bottom: 3px solid #ffcc00;
+        }
+
+        .vertical-road {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 160px;
+            height: 100%;
+            background: linear-gradient(180deg, #444 0%, #666 50%, #444 100%);
+            border-left: 3px solid #ffcc00;
+            border-right: 3px solid #ffcc00;
+            z-index: 1;
+        }
+
+        .crosswalk {
+            position: absolute;
+            background: repeating-linear-gradient(
+                90deg,
+                white 0px,
+                white 8px,
+                #555 8px,
+                #555 16px
+            );
+            z-index: 2;
+        }
+
+        .crosswalk-horizontal {
+            width: 100%;
+            height: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .crosswalk-vertical {
+            width: 12px;
+            height: 100%;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        /* Veículos */
+        .vehicle {
+            position: absolute;
+            font-size: 34px;
+            transition: all 0.2s linear;
+            z-index: 3;
+            filter: drop-shadow(2px 2px 3px rgba(0,0,0,0.3));
+        }
+
+        .vehicle.waiting {
+            opacity: 0.6;
+            filter: grayscale(0.3) drop-shadow(2px 2px 3px rgba(0,0,0,0.3));
+        }
+
+        /* Semáforos do cruzamento */
+        .traffic-light-intersection {
+            position: absolute;
+            background: #2c2c2c;
+            padding: 8px;
+            border-radius: 15px;
+            z-index: 4;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+        }
+
+        .tl-horizontal {
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .tl-vertical {
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .light-intersection {
+            width: 25px;
+            height: 25px;
+            border-radius: 50%;
+            margin: 4px 0;
+            background: #1a1a1a;
+            transition: all 0.3s ease;
+        }
+
+        /* Labels dos sentidos */
+        .direction-label {
+            position: absolute;
+            font-size: 12px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.7);
+            color: white;
+            padding: 4px 8px;
+            border-radius: 20px;
+            z-index: 5;
+            white-space: nowrap;
+        }
+
+        .label-horizontal {
+            left: 20px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .label-vertical {
+            left: 50%;
+            top: 20px;
+            transform: translateX(-50%);
+        }
+
+        /* Semáforo Principal */
+        .traffic-light {
+            background: #2c2c2c;
+            padding: 15px;
+            border-radius: 40px;
+            display: inline-block;
+            width: 100%;
+            box-sizing: border-box;
+            margin-bottom: 15px;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .lights {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .light {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: #1a1a1a;
+            box-shadow: inset 0 -5px 0 rgba(0,0,0,0.3);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .light::after {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.3), transparent);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .light.active::after {
+            opacity: 1;
+        }
+
+        .red.active {
+            background: radial-gradient(circle at 30% 30%, #ff4444, #cc0000);
+            box-shadow: 0 0 20px rgba(255,0,0,0.8);
+        }
+
+        .yellow.active {
+            background: radial-gradient(circle at 30% 30%, #ffdd44, #ccaa00);
+            box-shadow: 0 0 20px rgba(255,221,0,0.8);
+        }
+
+        .green.active {
+            background: radial-gradient(circle at 30% 30%, #44ff44, #00cc00);
+            box-shadow: 0 0 20px rgba(0,255,0,0.8);
+        }
+
+        /* Status Panel */
+        .status-panel {
+            background: #f5f5f5;
+            border-radius: 15px;
+            padding: 12px;
+            margin-bottom: 15px;
+        }
+
+        .status-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            padding: 6px;
+            background: white;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .status-label {
+            font-weight: bold;
+            color: #555;
+        }
+
+        .status-value {
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            font-size: 13px;
+        }
+
+        .timer {
+            font-size: 32px;
+            text-align: center;
+            font-weight: bold;
+            color: #1e3c72;
+        }
+
+        .direction-status {
+            background: #e8f4f8;
+            border-left: 4px solid #1e3c72;
+        }
+
+        /* Botões */
+        .button-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        button {
+            padding: 10px;
+            font-size: 13px;
+            font-weight: bold;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: #1e3c72;
+            color: white;
+            box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+        }
+
+        button:active {
+            transform: scale(0.96);
+        }
+
+        .btn-stop {
+            background: #dc3545;
+        }
+
+        .btn-reset {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .mode-switch {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .mode-btn {
+            flex: 1;
+            background: #e0e0e0;
+            color: #666;
+        }
+
+        .mode-btn.active {
+            background: #1e3c72;
+            color: white;
+        }
+
+        .log-panel {
+            background: #f5f5f5;
+            border-radius: 12px;
+            padding: 10px;
+            margin-top: 15px;
+        }
+
+        .log-title {
+            font-weight: bold;
+            margin-bottom: 8px;
+            color: #333;
+            font-size: 13px;
+        }
+
+        .log-content {
+            background: #2c2c2c;
+            color: #0f0;
+            font-family: 'Courier New', monospace;
+            font-size: 10px;
+            padding: 8px;
+            border-radius: 8px;
+            height: 100px;
+            overflow-y: auto;
+        }
+
+        .log-entry {
+            margin-bottom: 3px;
+            border-left: 2px solid #0f0;
+            padding-left: 6px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .timer-highlight {
+            animation: pulse 0.3s ease;
+        }
+
+        @media (max-width: 600px) {
+            .light {
+                width: 55px;
+                height: 55px;
+            }
+            .vehicle {
+                font-size: 28px;
+            }
+            .intersection {
+                min-height: 280px;
+            }
+            .timer {
+                font-size: 26px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🏢 JDVIRTUAL Simulador de Semáforo</h1>
+        <div class="subtitle">Controle Lógico Programável (CLP) - Alternância Horizontal ↔ Vertical</div>
+        
+        <div class="timer-config">
+            ⏱️ CONFIGURAÇÃO DE TEMPOS: 🟢 VERDE: 10s | 🟡 AMARELO: 5s | 🔴 VERMELHO: 10s
+        </div>
+
+        <!-- Cruzamento -->
+        <div class="intersection" style="height: 320px; position: relative;">
+            <div class="road horizontal-road" style="width: 100%; height: 100%;">
+                <div class="crosswalk crosswalk-horizontal" style="top: 50%;"></div>
+            </div>
+            <div class="vertical-road"></div>
+            <div class="crosswalk crosswalk-vertical" style="left: 50%;"></div>
+            
+            <!-- Labels dos sentidos -->
+            <div class="direction-label label-horizontal">🚗 SENTIDO HORIZONTAL</div>
+            <div class="direction-label label-vertical">🚙 SENTIDO VERTICAL</div>
+            
+            <!-- Semáforos -->
+            <div class="traffic-light-intersection tl-horizontal">
+                <div class="light-intersection" id="interRedH" style="background: #1a1a1a;"></div>
+                <div class="light-intersection" id="interYellowH" style="background: #1a1a1a;"></div>
+                <div class="light-intersection" id="interGreenH" style="background: #1a1a1a;"></div>
+            </div>
+            <div class="traffic-light-intersection tl-vertical">
+                <div class="light-intersection" id="interRedV" style="background: #1a1a1a;"></div>
+                <div class="light-intersection" id="interYellowV" style="background: #1a1a1a;"></div>
+                <div class="light-intersection" id="interGreenV" style="background: #1a1a1a;"></div>
+            </div>
+
+            <!-- Veículos Horizontais -->
+            <div id="carHorizontal1" class="vehicle" style="left: 5%; top: 35%; transform: translateY(-50%);">🚗</div>
+            <div id="carHorizontal2" class="vehicle" style="left: 85%; top: 65%; transform: translateY(-50%);">🚕</div>
+            
+            <!-- Veículos Verticais -->
+            <div id="carVertical1" class="vehicle" style="left: 35%; top: 5%; transform: translateX(-50%);">🚙</div>
+            <div id="carVertical2" class="vehicle" style="left: 65%; top: 85%; transform: translateX(-50%);">🚐</div>
+        </div>
+
+        <!-- Semáforo Principal -->
+        <div class="traffic-light">
+            <div class="lights">
+                <div class="light red" id="redLight"></div>
+                <div class="light yellow" id="yellowLight"></div>
+                <div class="light green" id="greenLight"></div>
+            </div>
+        </div>
+
+        <!-- Status -->
+        <div class="status-panel">
+            <div class="status-item">
+                <span class="status-label">🚦 Estado Atual:</span>
+                <span class="status-value" id="currentState">HORIZONTAL VERDE</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">⏱️ Temporizador:</span>
+                <span class="status-value timer" id="timer">0</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">🔄 Ciclos Completos:</span>
+                <span class="status-value" id="cycleCount">0</span>
+            </div>
+            <div class="status-item direction-status">
+                <span class="status-label">↔️ Sentido Horizontal:</span>
+                <span class="status-value" id="horizontalStatus">🟢 EM MOVIMENTO</span>
+            </div>
+            <div class="status-item direction-status">
+                <span class="status-label">↕️ Sentido Vertical:</span>
+                <span class="status-value" id="verticalStatus">🔴 AGUARDANDO</span>
+            </div>
+            <div class="status-item">
+                <span class="status-label">🎮 Modo:</span>
+                <span class="status-value" id="mode">AUTOMÁTICO</span>
+            </div>
+        </div>
+
+        <!-- Modos -->
+        <div class="mode-switch">
+            <button class="mode-btn active" id="autoMode">🤖 Automático</button>
+            <button class="mode-btn" id="manualMode">✋ Manual</button>
+        </div>
+
+        <!-- Controles -->
+        <div class="button-group">
+            <button id="btnHorizontal">↔️ Liberar Horizontal</button>
+            <button id="btnVertical">↕️ Liberar Vertical</button>
+            <button id="btnStop" class="btn-stop">⏸️ Parar</button>
+            <button id="btnReset" class="btn-reset">🔄 Reset</button>
+        </div>
+
+        <!-- Log -->
+        <div class="log-panel">
+            <div class="log-title">📋 Log de Eventos CLP</div>
+            <div class="log-content" id="logContent">
+                <div class="log-entry">[SISTEMA] JDVIRTUAL Simulador iniciado</div>
+                <div class="log-entry">[SISTEMA] NOVOS TEMPOS: Verde(10s) | Amarelo(5s) | Vermelho(10s)</div>
+                <div class="log-entry">[CLP] Estado: HORIZONTAL VERDE - Carros horizontais em movimento por 10s</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // NOVOS TEMPOS CONFIGURADOS
+        const TIMERS = {
+            HORIZONTAL_GREEN: 10,  // Alterado de 6 para 10 segundos
+            YELLOW: 5,              // Alterado de 3 para 5 segundos
+            VERTICAL_GREEN: 10      // Alterado de 6 para 10 segundos
+        };
+        
+        // Estados possíveis
+        const State = {
+            HORIZONTAL_GREEN: 'HORIZONTAL_GREEN',
+            YELLOW_TO_VERTICAL: 'YELLOW_TO_VERTICAL',
+            VERTICAL_GREEN: 'VERTICAL_GREEN',
+            YELLOW_TO_HORIZONTAL: 'YELLOW_TO_HORIZONTAL',
+            STOPPED: 'STOPPED'
+        };
+
+        // Estado do sistema
+        let currentState = State.HORIZONTAL_GREEN;
+        let timer = TIMERS.HORIZONTAL_GREEN;
+        let isRunning = true;
+        let isAutoMode = true;
+        let cycleCount = 0;
+        let intervalId = null;
+        
+        // Controle de movimento por sentido
+        let horizontalCanMove = true;
+        let verticalCanMove = false;
+        
+        // Posições dos veículos
+        let horizontalPos1 = 5, horizontalPos2 = 85;
+        let verticalPos1 = 5, verticalPos2 = 85;
+        
+        let movementInterval = null;
+
+        // Elementos DOM
+        const redLight = document.getElementById('redLight');
+        const yellowLight = document.getElementById('yellowLight');
+        const greenLight = document.getElementById('greenLight');
+        const currentStateSpan = document.getElementById('currentState');
+        const timerSpan = document.getElementById('timer');
+        const cycleCountSpan = document.getElementById('cycleCount');
+        const horizontalStatusSpan = document.getElementById('horizontalStatus');
+        const verticalStatusSpan = document.getElementById('verticalStatus');
+        const modeSpan = document.getElementById('mode');
+        const logContent = document.getElementById('logContent');
+        
+        // Semáforos do cruzamento
+        const interRedH = document.getElementById('interRedH');
+        const interYellowH = document.getElementById('interYellowH');
+        const interGreenH = document.getElementById('interGreenH');
+        const interRedV = document.getElementById('interRedV');
+        const interYellowV = document.getElementById('interYellowV');
+        const interGreenV = document.getElementById('interGreenV');
+        
+        // Veículos
+        const carHorizontal1 = document.getElementById('carHorizontal1');
+        const carHorizontal2 = document.getElementById('carHorizontal2');
+        const carVertical1 = document.getElementById('carVertical1');
+        const carVertical2 = document.getElementById('carVertical2');
+        
+        // Botões
+        const btnHorizontal = document.getElementById('btnHorizontal');
+        const btnVertical = document.getElementById('btnVertical');
+        const btnStop = document.getElementById('btnStop');
+        const btnReset = document.getElementById('btnReset');
+        const autoModeBtn = document.getElementById('autoMode');
+        const manualModeBtn = document.getElementById('manualMode');
+
+        // Função para adicionar log
+        function addLog(message, type = 'INFO') {
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            const timestamp = new Date().toLocaleTimeString();
+            logEntry.textContent = `[${timestamp}] [${type}] ${message}`;
+            logContent.appendChild(logEntry);
+            logContent.scrollTop = logContent.scrollHeight;
+            
+            while (logContent.children.length > 50) {
+                logContent.removeChild(logContent.firstChild);
+            }
+        }
+
+        // Função para atualizar os semáforos
+        function updateTrafficLights() {
+            // Resetar todos
+            const allLights = [interRedH, interYellowH, interGreenH, interRedV, interYellowV, interGreenV];
+            allLights.forEach(light => {
+                light.style.background = '#1a1a1a';
+                light.style.boxShadow = 'none';
+            });
+            
+            switch(currentState) {
+                case State.HORIZONTAL_GREEN:
+                    // Horizontal: Verde | Vertical: Vermelho
+                    interGreenH.style.background = 'radial-gradient(circle at 30% 30%, #44ff44, #00cc00)';
+                    interGreenH.style.boxShadow = '0 0 15px rgba(0,255,0,0.6)';
+                    interRedV.style.background = 'radial-gradient(circle at 30% 30%, #ff4444, #cc0000)';
+                    interRedV.style.boxShadow = '0 0 15px rgba(255,0,0,0.6)';
+                    horizontalCanMove = true;
+                    verticalCanMove = false;
+                    horizontalStatusSpan.innerHTML = '🟢 EM MOVIMENTO';
+                    verticalStatusSpan.innerHTML = '🔴 AGUARDANDO (10s)';
+                    break;
+                    
+                case State.YELLOW_TO_VERTICAL:
+                    // Horizontal: Amarelo | Vertical: Vermelho
+                    interYellowH.style.background = 'radial-gradient(circle at 30% 30%, #ffdd44, #ccaa00)';
+                    interYellowH.style.boxShadow = '0 0 15px rgba(255,221,0,0.6)';
+                    interRedV.style.background = 'radial-gradient(circle at 30% 30%, #ff4444, #cc0000)';
+                    interRedV.style.boxShadow = '0 0 15px rgba(255,0,0,0.6)';
+                    horizontalCanMove = false;
+                    verticalCanMove = false;
+                    horizontalStatusSpan.innerHTML = '🟡 PREPARANDO PARA PARAR (5s)';
+                    verticalStatusSpan.innerHTML = '🔴 AGUARDANDO';
+                    break;
+                    
+                case State.VERTICAL_GREEN:
+                    // Horizontal: Vermelho | Vertical: Verde
+                    interRedH.style.background = 'radial-gradient(circle at 30% 30%, #ff4444, #cc0000)';
+                    interRedH.style.boxShadow = '0 0 15px rgba(255,0,0,0.6)';
+                    interGreenV.style.background = 'radial-gradient(circle at 30% 30%, #44ff44, #00cc00)';
+                    interGreenV.style.boxShadow = '0 0 15px rgba(0,255,0,0.6)';
+                    horizontalCanMove = false;
+                    verticalCanMove = true;
+                    horizontalStatusSpan.innerHTML = '🔴 AGUARDANDO (10s)';
+                    verticalStatusSpan.innerHTML = '🟢 EM MOVIMENTO';
+                    break;
+                    
+                case State.YELLOW_TO_HORIZONTAL:
+                    // Horizontal: Vermelho | Vertical: Amarelo
+                    interRedH.style.background = 'radial-gradient(circle at 30% 30%, #ff4444, #cc0000)';
+                    interRedH.style.boxShadow = '0 0 15px rgba(255,0,0,0.6)';
+                    interYellowV.style.background = 'radial-gradient(circle at 30% 30%, #ffdd44, #ccaa00)';
+                    interYellowV.style.boxShadow = '0 0 15px rgba(255,221,0,0.6)';
+                    horizontalCanMove = false;
+                    verticalCanMove = false;
+                    horizontalStatusSpan.innerHTML = '🔴 AGUARDANDO';
+                    verticalStatusSpan.innerHTML = '🟡 PREPARANDO PARA PARAR (5s)';
+                    break;
+                    
+                case State.STOPPED:
+                    horizontalCanMove = false;
+                    verticalCanMove = false;
+                    horizontalStatusSpan.innerHTML = '⏸️ PAUSADO';
+                    verticalStatusSpan.innerHTML = '⏸️ PAUSADO';
+                    break;
+            }
+            
+            // Atualizar aparência dos veículos
+            const horizontalVehicles = [carHorizontal1, carHorizontal2];
+            const verticalVehicles = [carVertical1, carVertical2];
+            
+            horizontalVehicles.forEach(v => {
+                if (!horizontalCanMove || currentState === State.STOPPED) {
+                    v.classList.add('waiting');
+                } else {
+                    v.classList.remove('waiting');
+                }
+            });
+            
+            verticalVehicles.forEach(v => {
+                if (!verticalCanMove || currentState === State.STOPPED) {
+                    v.classList.add('waiting');
+                } else {
+                    v.classList.remove('waiting');
+                }
+            });
+        }
+
+        // Função para movimentar veículos
+        function moveVehicles() {
+            if (!isRunning) return;
+            
+            // Movimento Horizontal (apenas se permitido)
+            if (horizontalCanMove && currentState === State.HORIZONTAL_GREEN) {
+                // Carro 1 (esquerda → direita)
+                if (horizontalPos1 >= 85) {
+                    horizontalPos1 = 5;
+                    addLog(`🚗 Veículo horizontal completou travessia`, 'MOVIMENTO');
+                } else {
+                    horizontalPos1 += 0.8;
+                }
+                carHorizontal1.style.left = horizontalPos1 + '%';
+                
+                // Carro 2 (direita → esquerda)
+                if (horizontalPos2 <= 5) {
+                    horizontalPos2 = 85;
+                    addLog(`🚕 Veículo horizontal completou travessia`, 'MOVIMENTO');
+                } else {
+                    horizontalPos2 -= 0.8;
+                }
+                carHorizontal2.style.left = horizontalPos2 + '%';
+            }
+            
+            // Movimento Vertical (apenas se permitido)
+            if (verticalCanMove && currentState === State.VERTICAL_GREEN) {
+                // Carro 3 (cima → baixo)
+                if (verticalPos1 >= 85) {
+                    verticalPos1 = 5;
+                    addLog(`🚙 Veículo vertical completou travessia`, 'MOVIMENTO');
+                } else {
+                    verticalPos1 += 0.8;
+                }
+                carVertical1.style.top = verticalPos1 + '%';
+                
+                // Carro 4 (baixo → cima)
+                if (verticalPos2 <= 5) {
+                    verticalPos2 = 85;
+                    addLog(`🚐 Veículo vertical completou travessia`, 'MOVIMENTO');
+                } else {
+                    verticalPos2 -= 0.8;
+                }
+                carVertical2.style.top = verticalPos2 + '%';
+            }
+        }
+
+        // Iniciar movimento dos veículos
+        function startVehicleMovement() {
+            if (movementInterval) clearInterval(movementInterval);
+            movementInterval = setInterval(moveVehicles, 100);
+        }
+
+        // Atualizar luzes do semáforo principal
+        function updateMainLights() {
+            redLight.classList.remove('active');
+            yellowLight.classList.remove('active');
+            greenLight.classList.remove('active');
+            
+            switch(currentState) {
+                case State.HORIZONTAL_GREEN:
+                    greenLight.classList.add('active');
+                    currentStateSpan.textContent = '↔️ HORIZONTAL VERDE (10s)';
+                    break;
+                case State.YELLOW_TO_VERTICAL:
+                    yellowLight.classList.add('active');
+                    currentStateSpan.textContent = '🟡 AMARELO (5s) - Para Vertical';
+                    break;
+                case State.VERTICAL_GREEN:
+                    greenLight.classList.add('active');
+                    currentStateSpan.textContent = '↕️ VERTICAL VERDE (10s)';
+                    break;
+                case State.YELLOW_TO_HORIZONTAL:
+                    yellowLight.classList.add('active');
+                    currentStateSpan.textContent = '🟡 AMARELO (5s) - Para Horizontal';
+                    break;
+                case State.STOPPED:
+                    currentStateSpan.textContent = '⏸️ PARADO';
+                    break;
+            }
+        }
+
+        // Animação do timer
+        function animateTimer() {
+            timerSpan.classList.add('timer-highlight');
+            setTimeout(() => timerSpan.classList.remove('timer-highlight'), 300);
+        }
+
+        // Lógica de transição de estados (CLP)
+        function nextState() {
+            if (!isRunning || !isAutoMode) return;
+            
+            switch(currentState) {
+                case State.HORIZONTAL_GREEN:
+                    currentState = State.YELLOW_TO_VERTICAL;
+                    timer = TIMERS.YELLOW;
+                    addLog(`🔄 HORIZONTAL VERDE(10s) → AMARELO(5s) (Preparando para sentido vertical)`, 'CLP');
+                    break;
+                    
+                case State.YELLOW_TO_VERTICAL:
+                    currentState = State.VERTICAL_GREEN;
+                    timer = TIMERS.VERTICAL_GREEN;
+                    cycleCount++;
+                    cycleCountSpan.textContent = cycleCount;
+                    addLog(`🔄 AMARELO(5s) → VERTICAL VERDE(10s) (Ciclo #${cycleCount} - Vertical liberado por 10s)`, 'CLP');
+                    break;
+                    
+                case State.VERTICAL_GREEN:
+                    currentState = State.YELLOW_TO_HORIZONTAL;
+                    timer = TIMERS.YELLOW;
+                    addLog(`🔄 VERTICAL VERDE(10s) → AMARELO(5s) (Preparando para sentido horizontal)`, 'CLP');
+                    break;
+                    
+                case State.YELLOW_TO_HORIZONTAL:
+                    currentState = State.HORIZONTAL_GREEN;
+                    timer = TIMERS.HORIZONTAL_GREEN;
+                    addLog(`🔄 AMARELO(5s) → HORIZONTAL VERDE(10s) (Horizontal liberado por 10s)`, 'CLP');
+                    break;
+            }
+            
+            updateMainLights();
+            updateTrafficLights();
+            updateTimerDisplay();
+        }
+
+        // Atualizar display do timer
+        function updateTimerDisplay() {
+            timerSpan.textContent = timer;
+            animateTimer();
+        }
+
+        // Decrementar timer
+        function decrementTimer() {
+            if (!isRunning) return;
+            
+            if (timer > 0) {
+                timer--;
+                updateTimerDisplay();
+                
+                if (timer === 3) {
+                    if (currentState === State.HORIZONTAL_GREEN) {
+                        addLog(`⚠️ AVISO: Faltam ${timer} segundos para o sentido horizontal parar`, 'AVISO');
+                    } else if (currentState === State.VERTICAL_GREEN) {
+                        addLog(`⚠️ AVISO: Faltam ${timer} segundos para o sentido vertical parar`, 'AVISO');
+                    }
+                }
+                
+                if (timer === 1) {
+                    if (currentState === State.HORIZONTAL_GREEN) {
+                        addLog(`⚠️ ÚLTIMO SEGUNDO - Sentido horizontal vai parar agora`, 'AVISO');
+                    } else if (currentState === State.VERTICAL_GREEN) {
+                        addLog(`⚠️ ÚLTIMO SEGUNDO - Sentido vertical vai parar agora`, 'AVISO');
+                    } else if (currentState === State.YELLOW_TO_VERTICAL) {
+                        addLog(`⚠️ ÚLTIMO SEGUNDO - Liberando sentido vertical`, 'AVISO');
+                    } else if (currentState === State.YELLOW_TO_HORIZONTAL) {
+                        addLog(`⚠️ ÚLTIMO SEGUNDO - Liberando sentido horizontal`, 'AVISO');
+                    }
+                }
+            } else {
+                nextState();
+            }
+        }
+
+        // Loop principal
+        function startLoop() {
+            if (intervalId) clearInterval(intervalId);
+            intervalId = setInterval(decrementTimer, 1000);
+        }
+
+        // Parar tráfego
+        function stopTraffic() {
+            if (!isRunning) return;
+            isRunning = false;
+            currentState = State.STOPPED;
+            updateMainLights();
+            updateTrafficLights();
+            addLog(`⏸️ SISTEMA PAUSADO - Todos os veículos parados`, 'COMANDO');
+        }
+
+        // Resetar sistema
+        function resetSystem() {
+            if (intervalId) clearInterval(intervalId);
+            
+            currentState = State.HORIZONTAL_GREEN;
+            timer = TIMERS.HORIZONTAL_GREEN;
+            isRunning = true;
+            cycleCount = 0;
+            cycleCountSpan.textContent = cycleCount;
+            
+            // Resetar posições
+            horizontalPos1 = 5;
+            horizontalPos2 = 85;
+            verticalPos1 = 5;
+            verticalPos2 = 85;
+            
+            carHorizontal1.style.left = '5%';
+            carHorizontal2.style.left = '85%';
+            carVertical1.style.top = '5%';
+            carVertical2.style.top = '85%';
+            
+            updateMainLights();
+            updateTrafficLights();
+            updateTimerDisplay();
+            startLoop();
+            
+            addLog(`🔄 SISTEMA RESETADO - Sentido horizontal liberado por 10s, vertical aguardando 10s`, 'SISTEMA');
+        }
+
+        // Modo manual
+        function manualSetState(state) {
+            if (!isAutoMode && isRunning) {
+                currentState = state;
+                switch(state) {
+                    case State.HORIZONTAL_GREEN: timer = TIMERS.HORIZONTAL_GREEN; break;
+                    case State.VERTICAL_GREEN: timer = TIMERS.VERTICAL_GREEN; break;
+                    case State.YELLOW_TO_VERTICAL: 
+                    case State.YELLOW_TO_HORIZONTAL: timer = TIMERS.YELLOW; break;
+                }
+                updateMainLights();
+                updateTrafficLights();
+                updateTimerDisplay();
+                
+                let stateName = state === State.HORIZONTAL_GREEN ? 'HORIZONTAL VERDE (10s)' :
+                               (state === State.VERTICAL_GREEN ? 'VERTICAL VERDE (10s)' :
+                               (state === State.YELLOW_TO_VERTICAL ? 'AMARELO (5s - para vertical)' : 'AMARELO (5s - para horizontal)'));
+                addLog(`🎮 COMANDO MANUAL: Estado alterado para ${stateName}`, 'MANUAL');
+            } else if (isAutoMode) {
+                addLog(`⚠️ Modo automático ativo - Mude para modo manual para controle direto`, 'AVISO');
+            }
+        }
+
+        // Alternar modo
+        function setMode(autoMode) {
+            isAutoMode = autoMode;
+            
+            if (autoMode) {
+                autoModeBtn.classList.add('active');
+                manualModeBtn.classList.remove('active');
+                modeSpan.textContent = 'AUTOMÁTICO';
+                addLog(`🤖 MODO AUTOMÁTICO ATIVADO - Alternância controlada pelo CLP`, 'SISTEMA');
+                resetSystem();
+            } else {
+                manualModeBtn.classList.add('active');
+                autoModeBtn.classList.remove('active');
+                modeSpan.textContent = 'MANUAL';
+                addLog(`✋ MODO MANUAL ATIVADO - Controle direto dos sentidos`, 'SISTEMA');
+                if (intervalId) {
+                    clearInterval(intervalId);
+                    intervalId = null;
+                }
+                isRunning = true;
+            }
+        }
+
+        // Event Listeners
+        btnHorizontal.onclick = () => manualSetState(State.HORIZONTAL_GREEN);
+        btnVertical.onclick = () => manualSetState(State.VERTICAL_GREEN);
+        
+        btnStop.onclick = () => {
+            if (isAutoMode) {
+                stopTraffic();
+            } else {
+                isRunning = !isRunning;
+                if (isRunning) {
+                    addLog(`▶️ Sistema reiniciado em modo manual`, 'COMANDO');
+                    if (currentState === State.STOPPED) {
+                        currentState = State.HORIZONTAL_GREEN;
+                        timer = TIMERS.HORIZONTAL_GREEN;
+                        updateMainLights();
+                        updateTrafficLights();
+                        updateTimerDisplay();
+                    }
+                } else {
+                    currentState = State.STOPPED;
+                    updateMainLights();
+                    updateTrafficLights();
+                    addLog(`⏸️ Sistema pausado em modo manual`, 'COMANDO');
+                }
+            }
+        };
+        
+        btnReset.onclick = () => {
+            if (isAutoMode) {
+                resetSystem();
+            } else {
+                currentState = State.HORIZONTAL_GREEN;
+                timer = TIMERS.HORIZONTAL_GREEN;
+                isRunning = true;
+                horizontalPos1 = 5;
+                horizontalPos2 = 85;
+                verticalPos1 = 5;
+                verticalPos2 = 85;
+                carHorizontal1.style.left = '5%';
+                carHorizontal2.style.left = '85%';
+                carVertical1.style.top = '5%';
+                carVertical2.style.top = '85%';
+                updateMainLights();
+                updateTrafficLights();
+                updateTimerDisplay();
+                addLog(`🔄 RESET MANUAL - Sentido horizontal liberado por 10s`, 'MANUAL');
+            }
+        };
+        
+        autoModeBtn.onclick = () => setMode(true);
+        manualModeBtn.onclick = () => setMode(false);
+
+        // Inicialização
+        function init() {
+            updateMainLights();
+            updateTrafficLights();
+            updateTimerDisplay();
+            startLoop();
+            startVehicleMovement();
+            addLog(`✅ JDVIRTUAL Simulador inicializado com sucesso`, 'SISTEMA');
+            addLog(`📊 NOVOS TEMPOS: Horizontal(10s) → Amarelo(5s) → Vertical(10s) → Amarelo(5s)`, 'CONFIG');
+            addLog(`🚦 Ciclo completo agora dura 30 segundos (10+5+10+5)`, 'REGRAS');
+        }
+
+        init();
+        
+        window.addEventListener('beforeunload', () => {
+            if (intervalId) clearInterval(intervalId);
+            if (movementInterval) clearInterval(movementInterval);
+        });
+    </script>
+</body>
+</html>
